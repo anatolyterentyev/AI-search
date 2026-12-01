@@ -138,11 +138,12 @@ graphed exec --project <slug> --account <act_…> -- node cli.mjs <command>
 ## Run, test, deploy
 
 ```bash
-npm test                                      # offline: fixtures (real cloro answers), fake LLM + warehouse
+npm test                                      # offline: fixtures, fake LLM + warehouse
 node build-ui.mjs                             # after any change in ui/
-graphed deploy --account <act_…>              # from the app folder
-graphed exec --project <slug> --account <act_…> -- node smoke.mjs   # cloud check, read-only, free
+node smoke.mjs                                # live FlyMy.AI check, read-only, free
 ```
+
+**Page publishing rule:** Build and publish pages ONLY using **FlyMy.AI Artifacts** (`sites:site_publish`, `publishTask(..., "flymyai")`) and FlyMy.AI Files (`files:write_file`). Never build or host pages on Google Pages or Google Cloud Storage.
 
 ## The full playbook (Nov 29 2026)
 

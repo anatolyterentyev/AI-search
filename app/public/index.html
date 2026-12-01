@@ -1650,7 +1650,7 @@ async function openTask(b, id, rows) {
     <div class="section">Fix ${x.draft ? "" : '<span class="muted">(none yet)</span>'}</div><textarea id="tk_d" style="min-height:340px;font-family:var(--mono, monospace);font-size:12.5px" placeholder="Press Draft the fix, or write it here.">${esc(x.draft)}</textarea>`;
   const foot = `<button class="btn btn-outline btn-sm" id="tk_draft">${ic("ai")}${x.draft ? "Draft again" : "Draft the fix"}</button><button class="btn btn-ghost btn-sm" id="tk_save">Save edits</button><span class="grow"></span>
     ${x.status !== "approved" && x.status !== "shipped" ? `<button class="btn btn-outline btn-sm" id="tk_ok">${ic("check")}Approve</button>` : ""}<button class="btn btn-primary btn-sm" id="tk_ship">${ic("ship")}Mark shipped</button>
-    ${x.draft && ["approved", "shipped"].includes(x.status) && (b.publish || {}).webhook ? `<button class="btn btn-outline btn-sm" data-pub="webhook">${ic("ship")}Publish (webhook)</button>` : ""}${x.draft && ["approved", "shipped"].includes(x.status) && ((b.publish || {}).github || {}).repo ? `<button class="btn btn-outline btn-sm" data-pub="github">${ic("git")}Open GitHub PR</button>` : ""}
+    ${x.draft && ["approved", "shipped"].includes(x.status) ? `<button class="btn btn-outline btn-sm" data-pub="flymyai">${ic("ship")}Publish (FlyMy.AI Artifact)</button>` : ""}${x.draft && ["approved", "shipped"].includes(x.status) && (b.publish || {}).webhook ? `<button class="btn btn-outline btn-sm" data-pub="webhook">${ic("ship")}Publish (webhook)</button>` : ""}${x.draft && ["approved", "shipped"].includes(x.status) && ((b.publish || {}).github || {}).repo ? `<button class="btn btn-outline btn-sm" data-pub="github">${ic("git")}Open GitHub PR</button>` : ""}
     ${x.status === "shipped" || x.status === "done" ? `<button class="btn btn-outline btn-sm" id="tk_re">${ic("refresh")}Recheck</button>` : ""}<button class="btn btn-ghost btn-sm" id="tk_dis">${x.status === "dismissed" ? "Reopen" : "Dismiss"}</button>`;
   openDrawer(x.title, body, foot, `${AREA_L[x.area] || x.area} · ${x.kind.replace("_", " ")} · impact ${x.impact} · ${STATUS_L[x.status] || x.status}`);
   $("#drawer").style.width = "min(900px, 96vw)";
@@ -1658,7 +1658,7 @@ async function openTask(b, id, rows) {
   const a = $("[data-ans]", $("#drawer")); if (a) a.onclick = (e) => { e.preventDefault(); openAnswers(b, Number(a.dataset.ans)); };
   $("#tk_draft").onclick = async () => {
     const outreachish = ["outreach", "correction", "thread"].includes(x.kind);
-    if (!(await ask({ title: "Draft the fix", desc: outreachish ? "Reads the page, finds the author and email (Apollo + Million Verifier), and writes the message. About 1-3 credits. Nothing is sent." : "Sonnet writes the fix from your facts, the answers and the page. About 3-6 credits. Check every [CHECK] before you ship.", ok: "Draft" }))) return;
+    if (!(await ask({ title: "Draft the fix", desc: outreachish ? "Reads the page, finds the author and email (Apollo + Emailable via FlyMy.AI), and writes the message. About 1-3 credits. Nothing is sent." : "Sonnet writes the fix from your facts, the answers and the page. About 3-6 credits. Check every [CHECK] before you ship.", ok: "Draft" }))) return;
     closeDrawer(); startJob("draft", { taskId: x.id }, b.id, "Drafting the fix", () => { route(); openTask(b, x.id, rows); });
   };
   $("#tk_save").onclick = async () => { await save().catch(fail); toast("Saved"); };
@@ -1674,10 +1674,13 @@ async function openTask(b, id, rows) {
   };
   $("#drawer").querySelectorAll("[data-pub]").forEach((el) => el.onclick = async () => {
     const via = el.dataset.pub;
-    if (!(await ask({ title: via === "github" ? "Open a GitHub pull request?" : "Send to the publish webhook?", desc: via === "github" ? `Commits the fix as a markdown file on a new branch of ${b.publish.github.repo} and opens a pull request for review. Nothing merges on its own.` : `POSTs the fix as JSON to ${b.publish.webhook}.`, ok: via === "github" ? "Open PR" : "Send" }))) return;
+    const title = via === "flymyai" ? "Publish as a FlyMy.AI Artifact?" : via === "github" ? "Open a GitHub pull request?" : "Send to the publish webhook?";
+    const desc = via === "flymyai" ? "Publishes this page via FlyMy.AI Artifacts (sites:site_publish) and returns its live shareable link." : via === "github" ? `Commits the fix as a markdown file on a new branch of ${b.publish.github.repo} and opens a pull request for review. Nothing merges on its own.` : `POSTs the fix as JSON to ${b.publish.webhook}.`;
+    const ok = via === "flymyai" ? "Publish Artifact" : via === "github" ? "Open PR" : "Send";
+    if (!(await ask({ title, desc, ok }))) return;
     await save();
     const r = await api(`/api/tasks/${x.id}/publish`, { body: { via } }).catch(fail);
-    if (r) { toast(r.published.url ? "Pull request opened" : "Sent"); openTask(b, x.id, rows); }
+    if (r) { toast(via === "flymyai" ? "Published to FlyMy.AI Artifacts" : r.published.url ? "Pull request opened" : "Sent"); openTask(b, x.id, rows); }
   });
   $("#tk_dis").onclick = async () => { await save({ status: x.status === "dismissed" ? "open" : "dismissed" }).catch(fail); closeDrawer(); route(); };
 }
