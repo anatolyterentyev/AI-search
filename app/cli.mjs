@@ -124,3 +124,4 @@ try {
   await pool.end();
   if (outKey) await (await import("./lib/storage.mjs")).putObject(outKey, captured, "text/plain");
 }
+process.exit(0);

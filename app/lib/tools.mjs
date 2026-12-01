@@ -52,6 +52,8 @@ function normalizeDfsSources(items) {
   return out;
 }
 
+const unwrapDfs = (d) => (d && d.data && (d.data.tasks || d.data.items || d.data.result) ? d.data : d) || {};
+
 // Convert a single cloro-style AI engine task to FlyMy.AI DataForSEO AI/SERP tools.
 async function runEngineTaskViaFlyMyAI(taskType, payload, opKey) {
   const prompt = payload.prompt || payload.query || "";
@@ -61,13 +63,14 @@ async function runEngineTaskViaFlyMyAI(taskType, payload, opKey) {
 
   if (taskType === "CHATGPT" || taskType === "GEMINI") {
     const platform = taskType === "CHATGPT" ? "chat_gpt" : "gemini";
-    const { data, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_ai_llm_scraper", {
+    const { data: rawData, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_ai_llm_scraper", {
       platform,
       keyword: prompt,
       location_code,
       language_code,
       ...(platform === "chat_gpt" ? { force_web_search: true } : {}),
     }, { operationKey: opKey, timeoutMs: 240_000 });
+    const data = unwrapDfs(rawData);
     const res = data?.tasks?.[0]?.result?.[0] || data?.result?.[0] || data || {};
     const markdown = res.markdown || res.answer || res.text || (Array.isArray(res.items) ? res.items.map((i) => i.markdown || i.text || i.description || "").filter(Boolean).join("\n\n") : "");
     const rawSources = [
@@ -79,16 +82,17 @@ async function runEngineTaskViaFlyMyAI(taskType, payload, opKey) {
     return {
       task: { status: markdown ? "COMPLETED" : "EMPTY", taskType, model: res.model || platform },
       response: { markdown, text: markdown, model: res.model || platform, sources: normalizeDfsSources(rawSources), searchQueries },
-      _costUsd: costUsd,
+      _costUsd: costUsd || Number(data?.cost || 0),
     };
   }
 
   if (taskType === "AIMODE") {
-    const { data, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_serp_google_ai_mode_live", {
+    const { data: rawData, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_serp_google_ai_mode_live", {
       keyword: prompt,
       location_code,
       language_code,
     }, { operationKey: opKey, timeoutMs: 180_000 });
+    const data = unwrapDfs(rawData);
     const res = data?.tasks?.[0]?.result?.[0] || data?.result?.[0] || data || {};
     const items = res.items || [];
     const aiItem = items.find((i) => i.type === "ai_overview" || i.type === "ai_mode" || i.markdown || i.text) || res;
@@ -101,45 +105,47 @@ async function runEngineTaskViaFlyMyAI(taskType, payload, opKey) {
     return {
       task: { status: markdown ? "COMPLETED" : "EMPTY", taskType },
       response: { markdown, text: markdown, sources: normalizeDfsSources(rawSources) },
-      _costUsd: costUsd,
+      _costUsd: costUsd || Number(data?.cost || 0),
     };
   }
 
   if (taskType === "GOOGLE") {
-    const { data, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_serp_google_organic_live", {
+    const { data: rawData, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_serp_google_organic_live", {
       keyword: prompt,
       location_code,
       language_code,
       load_async_ai_overview: true,
     }, { operationKey: opKey, timeoutMs: 180_000 });
+    const data = unwrapDfs(rawData);
     const res = data?.tasks?.[0]?.result?.[0] || data?.result?.[0] || data || {};
     const aio = (res.items || []).find((i) => i.type === "ai_overview");
     if (!aio) {
-      return { task: { status: "COMPLETED", taskType }, response: { aioverview: null }, _costUsd: costUsd };
+      return { task: { status: "COMPLETED", taskType }, response: { aioverview: null }, _costUsd: costUsd || Number(data?.cost || 0) };
     }
     const text = aio.markdown || aio.text || (aio.items || []).map((i) => i.markdown || i.text || "").filter(Boolean).join("\n\n");
     const refs = [...(aio.references || []), ...(aio.items || []).flatMap((i) => i.references || [])];
     return {
       task: { status: "COMPLETED", taskType },
       response: { aioverview: { text, markdown: text, sources: normalizeDfsSources(refs) } },
-      _costUsd: costUsd,
+      _costUsd: costUsd || Number(data?.cost || 0),
     };
   }
 
   // BING_AIMODE (Copilot): use DataForSEO LLM response with web search (OpenAI/Bing) or Bing SERP
-  const { data, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_ai_llm_response", {
+  const { data: rawData, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_ai_llm_response", {
     platform: "chat_gpt",
-    user_prompt: prompt,
+    user_prompt: prompt.slice(0, 480),
     web_search: true,
     web_search_country_iso_code: cc,
   }, { operationKey: opKey, timeoutMs: 180_000 });
+  const data = unwrapDfs(rawData);
   const res = data?.tasks?.[0]?.result?.[0] || data?.result?.[0] || data || {};
   const markdown = res.markdown || res.answer || res.text || (res.items || []).map((i) => i.sections?.map((s) => s.text).join("\n") || i.text || "").filter(Boolean).join("\n\n");
   const refs = [...(res.annotations || []), ...(res.sources || []), ...(res.references || [])];
   return {
     task: { status: markdown ? "COMPLETED" : "EMPTY", taskType, model: res.model_name || "copilot-web" },
     response: { markdown, text: markdown, sources: normalizeDfsSources(refs.length ? refs : extractUrlsFromText(markdown)) },
-    _costUsd: costUsd,
+    _costUsd: costUsd || Number(data?.cost || 0),
   };
 }
 
@@ -149,40 +155,60 @@ async function dispatchFlyMyAI(id, input, { idempotencyKey, timeoutMs = 180_000 
 
   // ---------- DataForSEO ----------
   if (id === "dataforseo:labs.keyword_suggestions.live") {
-    const { data, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_labs_keyword_suggestions", {
+    const { data: rawData, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_labs_keyword_suggestions", {
       keyword: input.keyword,
       location_code: input.locationCode ?? input.location_code ?? 2840,
       language_code: input.languageCode ?? input.language_code ?? "en",
       limit: input.limit || 200,
       ...(input.order_by ? { order_by: input.order_by } : {}),
     }, { operationKey: opKey, timeoutMs });
-    return { ...(data || {}), _flymyaiCostUsd: costUsd };
+    const data = unwrapDfs(rawData);
+    return { ...data, _flymyaiCostUsd: costUsd || Number(data.cost || 0) };
   }
   if (id === "dataforseo:labs.keyword_overview.live") {
-    const { data, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_labs_keyword_overview", {
+    const { data: rawData, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_labs_keyword_overview", {
       keywords: input.keywords || [],
       location_code: input.locationCode ?? input.location_code ?? 2840,
       language_code: input.languageCode ?? input.language_code ?? "en",
     }, { operationKey: opKey, timeoutMs });
-    return { ...(data || {}), _flymyaiCostUsd: costUsd };
+    const data = unwrapDfs(rawData);
+    return { ...data, _flymyaiCostUsd: costUsd || Number(data.cost || 0) };
   }
   if (id === "dataforseo:backlinks.summary.live") {
-    const { data, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_backlinks_summary", {
+    const { data: rawData, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_backlinks_summary", {
       target: input.target,
       include_subdomains: input.include_subdomains ?? false,
     }, { operationKey: opKey, timeoutMs });
-    return { ...(data || {}), _flymyaiCostUsd: costUsd };
+    const data = unwrapDfs(rawData);
+    return { ...data, _flymyaiCostUsd: costUsd || Number(data.cost || 0) };
   }
 
-  // ---------- Web Scrape & Search (Firecrawl / DataForSEO SERP) ----------
+  // ---------- Web Scrape & Search (Firecrawl / DataForSEO SERP / direct HTTP fallback) ----------
   if (id === "serper:scrape") {
-    const { data, costUsd } = await flymyai.executeTool("firecrawl", "firecrawl_scrape", {
-      url: input.url,
-      formats: ["markdown"],
-    }, { operationKey: opKey, timeoutMs });
-    const d = data?.data || data || {};
-    const md = d.markdown || d.content || d.text || "";
-    return { markdown: md, text: md, metadata: d.metadata || {}, _flymyaiCostUsd: costUsd };
+    try {
+      const { data, costUsd } = await flymyai.executeTool("firecrawl", "firecrawl_scrape", {
+        url: input.url,
+        formats: ["markdown"],
+      }, { operationKey: opKey, timeoutMs });
+      const d = data?.data || data || {};
+      const md = d.markdown || d.content || d.text || "";
+      if (md) return { markdown: md, text: md, metadata: d.metadata || {}, _flymyaiCostUsd: costUsd };
+    } catch {}
+    // Direct HTTP fetch fallback (free) when Firecrawl is not connected
+    const r = await fetch(input.url, { headers: { "user-agent": "Mozilla/5.0 (compatible; AI-Search/1.0)" }, signal: AbortSignal.timeout(20_000) });
+    if (!r.ok) throw new Error(`scrape HTTP ${r.status} for ${input.url}`);
+    const html = await r.text();
+    const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "").replace(/\s+/g, " ").trim();
+    const text = html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+      .replace(/\s+/g, " ")
+      .trim();
+    const md = title ? `# ${title}\n\n${text}` : text;
+    return { markdown: md, text: md, metadata: { title }, _flymyaiCostUsd: 0 };
   }
   if (id === "serper:search") {
     try {
