@@ -212,6 +212,28 @@ export class FlyMyAIClient {
     return { parsed, text, raw: rpc };
   }
 
+  async _hydrateMemoryKey(memoryKey) {
+    let buf = "";
+    let offset = 0;
+    const limit = 12000;
+    for (let page = 0; page < 15; page++) {
+      const { parsed, text } = await this.callMcpTool("read_tool_response", { memory_key: memoryKey, offset, limit }, { timeoutMs: 60_000 });
+      const chunk = typeof parsed === "object" && parsed
+        ? (parsed.content ?? parsed.chunk ?? parsed.data ?? parsed.text ?? "")
+        : String(text || "");
+      if (!chunk) break;
+      buf += String(chunk);
+      const hasMore = typeof parsed === "object" && parsed && (parsed.has_more === true || (typeof parsed.total_length === "number" && offset + String(chunk).length < parsed.total_length));
+      offset += String(chunk).length;
+      if (!hasMore && String(chunk).length < limit) break;
+    }
+    try {
+      return JSON.parse(buf);
+    } catch {
+      return buf;
+    }
+  }
+
   async executeTool(tool, action, args = {}, { operationKey, timeoutMs = 180_000 } = {}) {
     const key = operationKey || `${tool}-${action}-${randomUUID()}`;
     const { parsed, text } = await this.callMcpTool(
@@ -230,9 +252,15 @@ export class FlyMyAIClient {
       err.remote = true;
       throw err;
     }
-    const data = parsed && typeof parsed === "object" && "result" in parsed ? parsed.result : parsed;
+    let data = parsed && typeof parsed === "object" && "result" in parsed ? parsed.result : parsed;
+    if (data && typeof data === "object" && data.memory_key && !data.tasks && !data.data) {
+      try {
+        const hydrated = await this._hydrateMemoryKey(data.memory_key);
+        if (hydrated) data = hydrated;
+      } catch {}
+    }
     const costUsd = Number(
-      parsed?.cost_usd ?? parsed?.billing?.cost_usd ?? data?.cost ?? 0
+      parsed?.cost_usd ?? parsed?.billing?.cost_usd ?? data?.cost ?? data?.data?.cost ?? 0
     ) || 0;
     return { data, raw: parsed, text, costUsd };
   }
