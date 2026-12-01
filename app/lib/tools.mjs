@@ -426,7 +426,37 @@ function directOpenAIClient() {
 export const FAST_MODEL = "anthropic/claude-haiku-4.5";
 export const WRITE_MODEL = "anthropic/claude-sonnet-4.5";
 
+function parseRunModelOutput(text) {
+  const raw = String(text || "");
+  const parts = raw.split(/\n---\nfinish_reason:/);
+  const content = parts[0].trim();
+  let costUsd = 0;
+  if (parts[1]) {
+    const m = parts[1].match(/tokens:\s*(\d+)\s*input,\s*(\d+)\s*output/i);
+    if (m) costUsd = (Number(m[1]) * 0.5 + Number(m[2]) * 3.0) / 1_000_000;
+  }
+  return { content, costUsd };
+}
+
+async function runFlyMyAIModel(endpointId, messages, { max_tokens = 1500 } = {}) {
+  const prompt = messages.map((m) => (m.role === "system" ? `System: ${m.content}` : m.content)).join("\n\n");
+  const { text } = await flymyai.callMcpTool("run_model", {
+    endpoint_id: endpointId,
+    input: { prompt, max_tokens },
+  }, { timeoutMs: 180_000 });
+  const { content, costUsd } = parseRunModelOutput(text);
+  return {
+    choices: [{ message: { content, annotations: [] } }],
+    usage: { cost: costUsd },
+    model: endpointId,
+  };
+}
+
 async function chatViaFlyMyAI(model, messages, { max_tokens = 1500, extra = null } = {}) {
+  const sysMsg = messages.find((m) => m.role === "system")?.content;
+  const userMsg = messages.filter((m) => m.role !== "system").map((m) => m.content).join("\n\n");
+  const wantsWeb = /:online|perplexity/i.test(model) || !!extra?.web_search_options;
+
   if (String(model).startsWith("perplexity/")) {
     try {
       const pplxModel = String(model).replace(/^perplexity\//, "");
@@ -439,43 +469,40 @@ async function chatViaFlyMyAI(model, messages, { max_tokens = 1500, extra = null
       const r = data || {};
       const msg = r.choices?.[0]?.message || {};
       const cites = (r.citations || []).map((u) => (typeof u === "string" ? { url: u, title: "" } : { url: u.url || "", title: u.title || "" })).filter((x) => x.url);
-      return { choices: [{ message: { content: msg.content || "", annotations: cites.map((c) => ({ type: "url_citation", url_citation: c })) } }], usage: { cost: costUsd || r.usage?.cost || 0 }, model: r.model || model };
+      if (msg.content) return { choices: [{ message: { content: msg.content, annotations: cites.map((c) => ({ type: "url_citation", url_citation: c })) } }], usage: { cost: costUsd || r.usage?.cost || 0 }, model: r.model || model };
     } catch {}
   }
 
-  try {
-    const { data, costUsd } = await flymyai.executeTool("openrouter", "OPENROUTER_CREATE_CHAT_COMPLETION", {
-      model,
-      messages,
-      max_tokens,
-    });
-    const r = data?.data || data || {};
-    if (r.choices) {
-      if (costUsd && (!r.usage || typeof r.usage.cost !== "number")) r.usage = { ...(r.usage || {}), cost: costUsd };
-      return r;
-    }
-  } catch (err) {
-    // Fallback to DataForSEO LLM Response via FlyMy.AI if OpenRouter connector is not configured
-    const platform = /claude|anthropic/i.test(model) ? "claude" : /gemini|google/i.test(model) ? "gemini" : /perplexity/i.test(model) ? "perplexity" : "chat_gpt";
-    const sysMsg = messages.find((m) => m.role === "system")?.content;
-    const userMsg = messages.filter((m) => m.role !== "system").map((m) => m.content).join("\n\n");
-    const { data, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_ai_llm_response", {
-      platform,
-      user_prompt: userMsg,
-      ...(sysMsg ? { system_message: sysMsg } : {}),
-      max_output_tokens: max_tokens,
-      web_search: /:online|perplexity/i.test(model) || !!extra?.web_search_options,
-    });
-    const res = data?.tasks?.[0]?.result?.[0] || data?.result?.[0] || data || {};
-    const text = res.markdown || res.answer || res.text || (res.items || []).map((i) => i.sections?.map((s) => s.text).join("\n") || i.text || "").filter(Boolean).join("\n\n");
-    const cites = normalizeDfsSources([...(res.annotations || []), ...(res.sources || []), ...(res.references || [])]);
-    return {
-      choices: [{ message: { content: text || "", annotations: cites.map((c) => ({ type: "url_citation", url_citation: c })) } }],
-      usage: { cost: costUsd || 0 },
-      model: res.model_name || model,
-    };
+  // For short web-grounded engine queries (Perplexity, Claude :online, GPT :online, Gemini :online),
+  // use DataForSEO LLM Response on FlyMy.AI (max 500 chars user_prompt).
+  if (wantsWeb && userMsg.length <= 480) {
+    try {
+      const platform = /perplexity/i.test(model) ? "perplexity" : /claude|anthropic/i.test(model) ? "claude" : /gemini|google/i.test(model) ? "gemini" : "chat_gpt";
+      const cc = extra?.web_search_options?.user_location?.approximate?.country;
+      const { data, costUsd } = await flymyai.executeTool("dataforseo", "dataforseo_ai_llm_response", {
+        platform,
+        user_prompt: userMsg,
+        ...(sysMsg ? { system_message: sysMsg } : {}),
+        max_output_tokens: max_tokens,
+        web_search: true,
+        ...(cc ? { web_search_country_iso_code: cc } : {}),
+      });
+      const res = data?.tasks?.[0]?.result?.[0] || data?.result?.[0] || data || {};
+      const text = res.markdown || res.answer || res.text || (res.items || []).map((i) => i.sections?.map((s) => s.text).join("\n") || i.text || "").filter(Boolean).join("\n\n");
+      const cites = normalizeDfsSources([...(res.annotations || []), ...(res.sources || []), ...(res.references || [])]);
+      if (text) {
+        return {
+          choices: [{ message: { content: text, annotations: cites.map((c) => ({ type: "url_citation", url_citation: c })) } }],
+          usage: { cost: costUsd || 0 },
+          model: res.model_name || model,
+        };
+      }
+    } catch {}
   }
-  throw new Error(`FlyMy.AI LLM call failed for ${model}`);
+
+  // Primary built-in FlyMy.AI Headless Cloud chat LLM (no BYOK required, billed from FlyMy.AI balance).
+  const endpointId = process.env.FLYMYAI_CHAT_MODEL || "flymyai/google-gemini-3-flash-preview";
+  return runFlyMyAIModel(endpointId, messages, { max_tokens });
 }
 
 // extra: more request fields (web_search_options with the buyer's location for API engines).

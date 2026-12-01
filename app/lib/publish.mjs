@@ -117,21 +117,28 @@ export async function publishTask(b, id, via = "flymyai") {
   if (via === "flymyai") {
     const html = renderArtifactHtml(b, t);
     const prev = t.published && t.published.via === "flymyai" ? t.published : null;
-    const args = {
-      name: `${b.name} — ${t.title}`.slice(0, 120),
-      files: [{ path: "index.html", content: html }],
-      entry: "index.html",
-      ...(prev?.site_id && prev?.live_version ? { site_id: prev.site_id, base_version: prev.live_version } : {}),
-    };
-    const { data } = await flymyai.executeTool("sites", "site_publish", args);
-    const r = data || {};
+    let parsed;
+    if (prev?.artifact_id && prev?.live_version) {
+      ({ parsed } = await flymyai.callMcpTool("publish_artifact_version", {
+        artifact_id: prev.artifact_id,
+        base_version: prev.live_version,
+        files: [{ path: "index.html", content: html }],
+      }));
+    } else {
+      ({ parsed } = await flymyai.callMcpTool("create_artifact", {
+        name: `${b.name} — ${t.title}`.slice(0, 120),
+        description: `${t.detail || t.title}`.slice(0, 500),
+        files: [{ path: "index.html", content: html }],
+      }));
+    }
+    const r = (parsed && typeof parsed === "object" ? parsed.artifact || parsed : {}) || {};
+    const aid = r.id || r.artifact_id || prev?.artifact_id || null;
     out = {
       via: "flymyai",
       at: new Date().toISOString(),
-      site_id: r.site_id || r.id || prev?.site_id || null,
-      live_version: r.live_version || r.version || 1,
-      url: r.public_url || r.url || "",
-      site_url: r.url || "",
+      artifact_id: aid,
+      live_version: r.live_version || r.version || (prev?.live_version ? prev.live_version + 1 : 1),
+      url: r.url || (aid ? `https://app.flymy.ai/artifacts/${aid}` : ""),
     };
   } else if (via === "webhook") {
     if (!p.webhook) throw new Error("set a publish webhook URL in Settings → Publishing");
