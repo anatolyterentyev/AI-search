@@ -118,17 +118,20 @@ export async function publishTask(b, id, via = "flymyai") {
     const html = renderArtifactHtml(b, t);
     const prev = t.published && t.published.via === "flymyai" ? t.published : null;
     let parsed;
+    const { randomUUID } = await import("node:crypto");
     if (prev?.artifact_id && prev?.live_version) {
       ({ parsed } = await flymyai.callMcpTool("publish_artifact_version", {
         artifact_id: prev.artifact_id,
         base_version: prev.live_version,
         files: [{ path: "index.html", content: html }],
+        operation_key: `artifact-ver-${t.id}-${randomUUID()}`,
       }));
     } else {
       ({ parsed } = await flymyai.callMcpTool("create_artifact", {
         name: `${b.name} — ${t.title}`.slice(0, 120),
         description: `${t.detail || t.title}`.slice(0, 500),
         files: [{ path: "index.html", content: html }],
+        operation_key: `artifact-new-${t.id}-${randomUUID()}`,
       }));
     }
     const r = (parsed && typeof parsed === "object" ? parsed.artifact || parsed : {}) || {};
