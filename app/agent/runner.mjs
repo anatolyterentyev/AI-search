@@ -1,7 +1,7 @@
 // Runs ONE coding-agent test inside a Modal sandbox (lib/sandbox.mjs copies this file in).
 //
 //   job.json  { task, docs_url, docs_only, check_cmd, model, small_model, max_turns, minutes }
-//   1. start the shim (Anthropic Messages -> Graphed OpenRouter proxy) on 127.0.0.1
+//   1. start the shim (Anthropic Messages -> FlyMy.AI / OpenRouter proxy) on 127.0.0.1
 //   2. Claude Code (Agent SDK) does the task in ./work with only the docs (no web search)
 //   3. the check command runs in ./work (exit 0 = pass)
 //   4. steps.jsonl while it works, result.json at the end. The app reads them by polling.

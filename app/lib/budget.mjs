@@ -1,5 +1,5 @@
 // What a run costs, and the per-brand daily credit limit.
-// Measured Nov 2026 (credits, 1 credit = 1 cent): cloro answers from the Graphed Tools catalog;
+// Measured Nov 2026 (credits, 1 credit = 1 cent): AI engine answers via FlyMy.AI MCP;
 // Perplexity and Claude from the first live runs (web search is most of Claude's cost); every
 // answer that comes back also gets one Haiku read (≈ 0.3).
 import { one } from "./db.mjs";

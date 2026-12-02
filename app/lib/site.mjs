@@ -7,7 +7,7 @@
 //   index     sitemap URLs: status, redirects, canonical, noindex, lastmod
 //   cited     your URLs that AI answers cite: dead, redirected, noindex
 //   fresh     changelog / docs / blog dates
-// Requests come from Graphed Cloud, not from the bots' own IP ranges: a firewall rule that allows
+// Requests come from this runtime, not from the bots' own IP ranges: a firewall rule that allows
 // "verified bots" by IP can treat these fetches differently. Server logs (lib/logs.mjs) show the real bots.
 import { pool, q } from "./db.mjs";
 import { get, pageFacts, BROWSER_UA } from "./fetch.mjs";
@@ -119,7 +119,7 @@ export async function siteCheck(b, input = {}, ctx = {}, progress = () => {}) {
   // code: a stable id for the kind of problem (titles carry counts and change); the action plan keys on code + URL.
   const issue = (kind, severity, title, detail = "", url = "", code = "") => issues.push({ code: code || kind, kind, severity, title, detail: String(detail).slice(0, 600), url });
   const issueC = (code, ...a) => issue(a[0], a[1], a[2], a[3], a[4], code);
-  const data = { origin, at: new Date().toISOString(), note: "Fetched from Graphed Cloud with each bot's user agent, not from the bot's own IP addresses." };
+  const data = { origin, at: new Date().toISOString(), note: "Fetched from the AI Search runtime with each bot's user agent, not from the bot's own IP addresses." };
 
   // robots.txt
   progress("robots.txt");

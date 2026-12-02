@@ -1,4 +1,4 @@
-// AI Search on Graphed Cloud (Profound-style): HTTP API + the UI (public/index.html) + the job worker.
+// AI Search on FlyMy.AI: HTTP API + the UI (public/index.html) + the job worker.
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { pool, q, one, migrate } from "./lib/db.mjs";
@@ -315,7 +315,7 @@ route("GET", "/api/credits", async () => {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   try {
-    // The gateway opens /mcp without a login (graphed.yaml public.paths). Match the raw path exactly: a path that
+    // The gateway opens /mcp without a login (bearer-token protected). Match the raw path exactly: a path that
     // only reads as /mcp after normalizing gets no route. mcpRoute refuses every request without a valid token.
     if (req.url.split("?")[0] === "/mcp") return await mcpRoute(req, res, body);
     // The site snippet for AI-referred signups / demos (public; it only reads data-k from its own tag).

@@ -1,4 +1,4 @@
-// Scheduled entry point (graphed.yaml jobs). Only queues work; the web service's worker runs it.
+// Scheduled entry point (scheduled cron). Only queues work; the web service's worker runs it.
 import { migrate, pool } from "./lib/db.mjs";
 import { scheduled } from "./lib/jobs.mjs";
 

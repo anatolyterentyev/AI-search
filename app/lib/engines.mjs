@@ -1,5 +1,4 @@
-// AI answer engines. Five come from cloro (logged-out web UIs, through Graphed Tools); cloro dropped
-// Perplexity (bot protection), so Perplexity and Claude come from the Graphed OpenRouter proxy with
+// AI answer engines routed through FlyMy.AI MCP (DataForSEO AI Scraper/SERP, Perplexity, and FlyMy.AI run_model)
 // web search on (API answers, not the consumer UI).
 import { randomUUID } from "node:crypto";
 import { call, chat, lanes, startRun, waitRun, spend, creditsOf } from "./tools.mjs";
@@ -91,7 +90,7 @@ async function retrySync(item, b, ctx) {
   } catch (err) { return { ok: false, text: "", sources: [], fanout: [], entities: [], error: String(err.message).slice(0, 300) }; }
 }
 
-// Graphed Tools returns 500 "An unexpected error occurred" when a cloro batch has more than about
+// Keep engine batches to at most 50 tasks per batch
 // 60-75 tasks (75 and 100 fail, 60 works; tested Nov 15 2026), although the catalog says 500.
 export const BATCH = 50;
 const failAll = async (chunk, msg, onAnswer, tick) => { for (const i of chunk) { await onAnswer(i, { ok: false, text: "", sources: [], fanout: [], entities: [], error: msg }); tick(); } };

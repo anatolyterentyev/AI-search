@@ -1,9 +1,9 @@
-// OpenAI Responses API  ->  chat completions (Graphed OpenRouter proxy), for the Codex CLI.
+// OpenAI Responses API  ->  chat completions (FlyMy.AI / OpenRouter proxy), for the Codex CLI.
 //
-// Codex (0.17x) only speaks POST /v1/responses; the Graphed proxy only passes /chat/completions. This server sits
+// Codex (0.17x) only speaks POST /v1/responses; the upstream proxy speaks /chat/completions. This server sits
 // on 127.0.0.1 inside the sandbox, turns the Responses request into a chat completion (messages + function tools),
 // and streams the answer back as Responses SSE events (response.created → output_item.done … → response.completed).
-// The Graphed token stays in this process; Codex gets a dummy key.
+// The upstream token stays in this process; Codex gets a dummy key.
 import http from "node:http";
 import { randomUUID } from "node:crypto";
 

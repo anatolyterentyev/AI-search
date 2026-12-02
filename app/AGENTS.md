@@ -111,7 +111,7 @@ Long jobs return a `job_id`: poll `get_job`.
 ## CLI (inside the image)
 
 ```bash
-graphed exec --project <slug> --account <act_…> -- node cli.mjs <command>
+node cli.mjs <command>
   brands
   add <domain> [name] [--competitors "Name, rival.com; Other, other.com"] [--topics "a, b"] [--no-keywords]
   estimate <brandId>
@@ -127,13 +127,13 @@ graphed exec --project <slug> --account <act_…> -- node cli.mjs <command>
 
 ## Limits
 
-- Graphed Tools 500s on cloro batches over about 60 tasks (batches here are 50).
-- cloro runs a fixed number of tasks at once per plan, shared by all of Graphed's calls; a 1,000-prompt
+- Engine runs are batched in chunks of 50 through FlyMy.AI MCP.
+- cloro runs a fixed number of tasks at once per plan, via FlyMy.AI MCP; a 1,000-prompt
   run (≈ 5,000 tasks) took about 4 hours in Nov 2026. Use `rotate` for large prompt sets.
 - cloro deletes task results 24 hours after creation.
 - No prompt volumes from AI chat logs, no ChatGPT Shopping, no Bing Webmaster Tools.
 - No WebSockets at the gateway: the page polls jobs.
-- `graphed exec` output can drop; add `--out debug/x.txt` and `graphed storage download`.
+- Use `--out debug/x.txt` to save CLI output via FlyMy.AI Files (`files:write_file`).
 
 ## Run, test, deploy
 
@@ -143,7 +143,7 @@ node build-ui.mjs                             # after any change in ui/
 node smoke.mjs                                # live FlyMy.AI check, read-only, free
 ```
 
-**Page publishing rule:** Build and publish pages ONLY using **FlyMy.AI Artifacts** (`sites:site_publish`, `publishTask(..., "flymyai")`) and FlyMy.AI Files (`files:write_file`). Never build or host pages on Google Pages or Google Cloud Storage.
+**Page publishing rule:** Build and publish pages ONLY using **FlyMy.AI Artifacts** (`create_artifact`, `publishTask(..., "flymyai")`) and FlyMy.AI Files (`files:write_file`). Never build or host pages on Google Pages or Google Cloud Storage.
 
 ## The full playbook (Nov 29 2026)
 
@@ -170,9 +170,9 @@ Everything an AI-search (GEO / AEO) program needs, in this one app. Each line is
 | Repeat after every release | Settings → Developers → Watch releases / Test again after each release | daily npm / PyPI check; a new major / minor queues the agent tests + developer prompts |
 
 
-Limits: the site check fetches from Graphed Cloud with bot user agents, not from the bots' IPs; Cursor and Codex
+Limits: the site check fetches from this runtime with bot user agents, not from the bots' IPs; Cursor and Codex
 cannot run headless (their models run in the Claude Code harness); the sandbox holds the project's runtime token
-for the model proxy, so run agent tests only on docs you trust; no Bing Webmaster Tools source in Graphed.
+for the model proxy, so run agent tests only on docs you trust; all data connectors run via FlyMy.AI MCP.
 
 ## The rest of the checklist (Nov 30 2026)
 
@@ -192,7 +192,7 @@ for the model proxy, so run agent tests only on docs you trust; no Bing Webmaste
 | Old code agents copy | Coding agents → Find pages with old code (`code_sources`) | each old version / deprecated call is searched; your pages → action plan, others → Outreach |
 | Agent-readable docs | Coding agents → Audit docs (`docs_audit`) | quickstart / auth / install pages as an agent reads them, markdown versions, 10 checks scored; fixes → action plan |
 | Real APIs in agent tests | Settings → Developers → Test keys | names of project secrets, declared at deploy (`deploy.sh --secrets`); the sandbox gets them as environment variables (never saved by the app) |
-| Codex and Cursor | agent tests | OpenAI's Codex CLI on the Graphed LLM proxy; Cursor's CLI with the project secret `CURSOR_API_KEY`; plus Claude Code (also with GPT or Gemini as the model) |
+| Codex and Cursor | agent tests | OpenAI's Codex CLI on the FlyMy.AI / OpenRouter LLM proxy; Cursor's CLI with the project secret `CURSOR_API_KEY`; plus Claude Code (also with GPT or Gemini as the model) |
 | Original research | Opportunities → Research ideas (`research_ideas`); a `research` task | 5 studies AI would cite, one on this app's own AI-answer data (dataset attached) |
 | Signups and demos from AI | AI traffic → Signups, demos and purchases | site snippet `/t.js` (first AI touch, 90 days, `aiv.track("demo")`) or `POST /ingest/conv/<trk_ key>` from a backend / CRM / booking tool |
 | Gaps that cost customers | Settings → Money; action plan $ / month | Google volume × 25% AI share × answers without you × 10% visits × your rate (default 2%) × deal value. The two percentages are assumptions; no source has real AI query volumes |

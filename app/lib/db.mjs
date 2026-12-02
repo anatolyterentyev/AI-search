@@ -90,7 +90,7 @@ export async function migrate() {
     ALTER TABLE prompts ADD COLUMN IF NOT EXISTS volume int;          -- Google monthly searches (keyword prompts)
     ALTER TABLE prompts ADD COLUMN IF NOT EXISTS cpc double precision;
     ALTER TABLE prompts ADD COLUMN IF NOT EXISTS kd int;
-    -- Branded prompts name you ("Graphed pricing"): kept for sentiment + fact check, left out of
+    -- Branded prompts name you ("Acme pricing"): kept for sentiment + fact check, left out of
     -- visibility and share of voice (they would name you by definition).
     ALTER TABLE prompts ADD COLUMN IF NOT EXISTS branded boolean NOT NULL DEFAULT false;
     ALTER TABLE prompts ADD COLUMN IF NOT EXISTS funnel text NOT NULL DEFAULT '';   -- top | middle | bottom

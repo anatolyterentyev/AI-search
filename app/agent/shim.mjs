@@ -1,6 +1,6 @@
-// Anthropic Messages API  ->  OpenAI chat completions (Graphed OpenRouter proxy).
+// Anthropic Messages API  ->  OpenAI chat completions (FlyMy.AI / OpenRouter proxy).
 //
-// Claude Code only speaks POST /v1/messages. The Graphed proxy only passes
+// Claude Code only speaks POST /v1/messages. The upstream proxy speaks
 // /openrouter/v1/chat/completions. This server sits on 127.0.0.1 inside the
 // sandbox, takes Claude Code's request, sends it on as a chat completion, and
 // turns the answer back into an Anthropic message (JSON or SSE stream).

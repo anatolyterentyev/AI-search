@@ -1,5 +1,5 @@
 // Read-only smoke test, run inside the deployed image:
-//   graphed exec --project ai-search --account <act> -- node smoke.mjs
+//   node smoke.mjs
 // Starts a second copy of the server with the worker off, calls the read endpoints, writes nothing.
 import { spawn } from "node:child_process";
 

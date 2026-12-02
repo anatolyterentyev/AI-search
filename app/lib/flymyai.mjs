@@ -1,5 +1,5 @@
 // Native Node.js Streamable HTTP MCP client for FlyMy.AI (https://mcp-agents.flymy.ai/mcp).
-// Replaces @graphed-inc/sdk as the unified infrastructure layer for tools, LLM calls,
+// Unified FlyMy.AI MCP infrastructure layer for tools, LLM calls,
 // Search Console, GA4, and sandboxes.
 //
 // Auth resolution order:

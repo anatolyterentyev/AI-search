@@ -21,7 +21,7 @@ async function send(url, init) {
   return { status: r.status, ok: r.status >= 200 && r.status < 300, json, text: r.body };
 }
 // A project secret reaches the app only when the deploy declares it (deploy.sh --secrets NAME).
-const need = (name) => { const v = process.env[name]; if (!v) throw new Error(`the app has no ${name}: set the project secret (graphed secrets set ${name} --project <slug>), then deploy again with it declared (deploy.sh --secrets ${name},…)`); return v; };
+const need = (name) => { const v = process.env[name]; if (!v) throw new Error(`the app has no ${name}: set the ${name} environment variable`); return v; };
 
 // ---------- Instantly ----------
 const INSTANTLY = "https://api.instantly.ai/api/v2";
