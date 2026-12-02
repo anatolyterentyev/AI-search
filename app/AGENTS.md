@@ -196,11 +196,7 @@ for the model proxy, so run agent tests only on docs you trust; all data connect
 | Original research | Opportunities → Research ideas (`research_ideas`); a `research` task | 5 studies AI would cite, one on this app's own AI-answer data (dataset attached) |
 | Signups and demos from AI | AI traffic → Signups, demos and purchases | site snippet `/t.js` (first AI touch, 90 days, `aiv.track("demo")`) or `POST /ingest/conv/<trk_ key>` from a backend / CRM / booking tool |
 | Gaps that cost customers | Settings → Money; action plan $ / month | Google volume × 25% AI share × answers without you × 10% visits × your rate (default 2%) × deal value. The two percentages are assumptions; no source has real AI query volumes |
-| Ship the fix | task → Publish | webhook (JSON, signed with `AIV_WEBHOOK_SECRET`) or a GitHub pull request (`GITHUB_TOKEN`): branch + markdown file + PR, never merged |
+| Ship the fix | task → Publish | **FlyMy.AI Artifacts** (`create_artifact`, default), webhook (JSON, signed with `AIV_WEBHOOK_SECRET`), or GitHub PR (`GITHUB_TOKEN`, never auto-merged) |
 | Repeat when models or rivals change | Settings → Alerts; Changes → Alerts (`watch`, daily) | model changes, engine moves, prompts won / lost, new brands, share-of-voice moves, competitor homepage / pricing page changes → Slack / webhook; optional reruns inside the daily limit |
 
-Optional secrets: `INSTANTLY_API_KEY`, `GITHUB_TOKEN`, `CURSOR_API_KEY`, `AIV_WEBHOOK_SECRET`, plus your own test
-keys. Set each with `graphed secrets set`, then deploy with `deploy.sh --secrets NAME,NAME` (a secret reaches the
-app only when the deploy declares it). Public paths: `/mcp` (bearer token), `/ingest/<ing_ token>` (log drain,
-private token), `/ingest/conv/<trk_ key>` and `/t.js` (conversions; the tracking key is public and can only add
-conversions).
+Optional secrets: `INSTANTLY_API_KEY`, `GITHUB_TOKEN`, `CURSOR_API_KEY`, `AIV_WEBHOOK_SECRET`, `OPENROUTER_API_KEY`, plus your own test keys. Set them in `.env` or your runtime environment. Public paths: `/mcp` (bearer token), `/ingest/<ing_ token>` (log drain, private token), `/ingest/conv/<trk_ key>` and `/t.js` (conversions; the tracking key is public and can only add conversions).
